@@ -5,7 +5,7 @@ from statistics import mean
 from datetime import datetime, timezone
 from .clock import ClockSync, now
 from .segments import SegmentManager
-from ..storage.bids_writer import initialize, StreamFile, finalize, dump
+from ..storage.bids_writer import check_stimulus, initialize, StreamFile, finalize, dump
 from ..storage.schemas import GAZE, HEAD, PUPIL, EVENTS
 
 
@@ -17,9 +17,10 @@ class Recorder:
         self.video = video
         if not backend.ready.is_set() or backend.error:
             raise RuntimeError(backend.error or "设备尚未就绪")
-        run.folder.mkdir(parents=True, exist_ok=True)
         if any(run.folder.glob(run.id.prefix+"_*")):
             raise FileExistsError("任务已存在，请更改会话或任务编号")
+        check_stimulus(run.root, run.id, video)
+        run.folder.mkdir(parents=True, exist_ok=True)
         initialize(run.root, run.id, video, person or {})
         self.queue, self.clock = SimpleQueue(), ClockSync()
         self.segments = SegmentManager(run)

@@ -6,11 +6,13 @@ from ...core.coords import letterbox
 
 
 class VideoCanvas(QWidget):
+    fullscreen_requested = Signal()
     frame = Signal(float)
     clicked = Signal(float,float)
     def __init__(self):
         super().__init__()
         self.setMinimumSize(320,180)
+        self.setFocusPolicy(Qt.StrongFocus)
         self.image = QImage()
         self.size_px = (16,9)
         self.gaze = None
@@ -51,6 +53,13 @@ class VideoCanvas(QWidget):
         x,y,w,h = self.bounds()
         return tuple(i*ratio for i in (origin.x()+x,origin.y()+y,w,h))
 
+    def mouseDoubleClickEvent(self,event):
+        if event.button()==Qt.LeftButton:
+            self.fullscreen_requested.emit()
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
+
     def mousePressEvent(self,event):
         x,y,w,h = self.bounds()
         u,v = (event.position().x()-x)/w,(event.position().y()-y)/h
@@ -59,7 +68,7 @@ class VideoCanvas(QWidget):
 
     def paintEvent(self,event):
         p = QPainter(self)
-        p.fillRect(self.rect(),QColor("#101d2e"))
+        p.fillRect(self.rect(),Qt.black if self.window().isFullScreen() else QColor("#101d2e"))
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         p.setRenderHint(QPainter.Antialiasing)
         dest = QRectF(*self.bounds())

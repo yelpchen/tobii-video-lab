@@ -4,12 +4,13 @@ from PySide6.QtGui import QKeySequence,QShortcut
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QFileDialog,QLineEdit,QSlider,QCheckBox,QListWidget,
                                QMessageBox,QInputDialog)
 from PySide6.QtMultimedia import QMediaPlayer
-from .common import box,col,label,card,button,scroll,Job
+from .common import box,col,label,card,button,scroll,Job,combo
 from .widgets.video_canvas import VideoCanvas
 from ..core.clock import now
 from ..core.coords import Geometry
 from ..core.recorder import Recorder
 from ..storage.bids_loader import Run,RunID
+from ..storage.numbering import next_label
 from ..storage.bids_writer import sha256,finalize
 
 
@@ -41,8 +42,23 @@ class ExperimentPage(QWidget):
         self.person=[QLineEdit() for i in range(4)]
         for field,name in zip(self.person,["性别","年龄","疲劳程度","视力"]):
             field.setPlaceholderText(name+"（可选）")
+        self.advance=combo("被试编号","会话编号","任务编号","手动填写")
+        self.advance.setToolTip("只在录制校验成功后递增。换被试时会清空个人资料和验证结果。")
+        self.advance.setCurrentIndex(QSettings().value("advance",0,type=int))
+        self.advance.activated.connect(self.change_mode)
+        self.auto_full=QCheckBox("开始录制时全屏")
+        self.auto_full.setChecked(QSettings().value("auto_full",False,type=bool))
+        self.auto_full.toggled.connect(lambda value: QSettings().setValue("auto_full",value))
+        self.fullscreen=button("全屏 F11",app.toggle_fullscreen)
+        self.fullscreen.setToolTip("双击视频或 F11 切换全屏，Esc 退出。空格播放，R 录制，S / E 标记。")
+        self.last_rect=None
+        self.root.editingFinished.connect(self.root_changed)
+        self.subject.editingFinished.connect(self.subject_changed)
+        self.dataset_root=None
+        self.root_changed()
         self.form=card(label("数据集","section"),box((self.root,1),button("浏览",self.directory)),
-            label("被试   /   会话","muted"),box(self.subject,self.session),
+            box(label("保存后递增","muted"),(self.advance,1)),
+            label("被试编号   /   会话编号","muted"),box(self.subject,self.session),
             label("任务编号","muted"),self.task,box(*self.person[:2]),box(*self.person[2:]))
         self.record=button("开始录制",self.record_toggle,"primary")
         self.note=QLineEdit()
@@ -53,15 +69,57 @@ class ExperimentPage(QWidget):
         self.list.setMinimumHeight(80)
         self.list.itemDoubleClicked.connect(self.rename)
         layout=QVBoxLayout(self)
-        side=scroll(col(self.form,card(self.record,label("时段标记","section"),self.note,self.mark_button,
+        side=scroll(col(self.form,card(self.auto_full,self.record,label("时段标记","section"),self.note,self.mark_button,
             label("双击时段可修改名称和备注","muted"),self.list),1))
         side.setFixedWidth(335)
         layout.addWidget(box((col(box(self.open,(self.name,1),self.rec_status), (self.canvas,1),
-                   self.slider,box(self.play,self.clock,1,self.point)),1),side))
+                   self.slider,box(self.play,self.clock,1,self.point,self.fullscreen)),1),side))
         for key, start in [("S",True),("E",False)]:
             shortcut=QShortcut(QKeySequence(key),self)
             shortcut.setContext(Qt.WidgetWithChildrenShortcut)
             shortcut.activated.connect(lambda start=start:self.shortcut(start))
+
+    def change_mode(self,index):
+        QSettings().setValue("advance",index)
+        self.suggest()
+
+    def root_changed(self):
+        root=self.root.text().strip()
+        if root and root!=self.dataset_root:
+            self.dataset_root=root
+            self.suggest()
+
+    def subject_changed(self):
+        if self.advance.currentIndex()==1:
+            self.suggest()
+
+    def suggest(self,completed=False):
+        mode=self.advance.currentIndex()
+        if mode not in (0,1,2):
+            return
+        kind=("subject","session","task")[mode]
+        field=getattr(self,kind)
+        before=field.text()
+        try:
+            value=next_label(self.root.text(),kind,self.subject.text(),
+                             previous=before if completed else None)
+        except (OSError,UnicodeError,ValueError) as exc:
+            self.app.warn(f"无法读取已有编号，请手动核对。\n{exc}")
+            return
+        field.setText(value)
+        if mode==0 and (completed or before!=value):
+            for item in self.person:
+                item.clear()
+            if completed:
+                self.app.calibration=None
+                self.app.device.summary.setText("已切换被试，可为下一位重新验证。")
+
+    def sync_rect(self):
+        if self.rec:
+            rect=self.canvas.physical()
+            if rect!=self.last_rect:
+                self.last_rect=rect
+                self.rec.event("video_rect_changed",self.p.position()/1000,rect=rect)
 
     def shortcut(self,start):
         if self.rec and not self.note.hasFocus() and start != bool(self.rec.segments.active):
@@ -71,6 +129,7 @@ class ExperimentPage(QWidget):
         root=QFileDialog.getExistingDirectory(self,"数据集目录",self.root.text())
         if root:
             self.root.setText(root)
+            self.root_changed()
             self.recover()
 
     def recover(self):
@@ -133,7 +192,8 @@ class ExperimentPage(QWidget):
 
     def frame(self,t):
         if self.rec and self.p.playbackState()==QMediaPlayer.PlayingState:
-            self.rec.event("frame_changed",t,rect=self.canvas.physical())
+            self.sync_rect()
+            self.rec.event("frame_changed",t,rect=self.last_rect)
 
     def toggle(self):
         if self.p.playbackState()==QMediaPlayer.PlayingState:
@@ -162,9 +222,11 @@ class ExperimentPage(QWidget):
         try:
             self.start()
         except Exception as exc:
+            self.app.presentation.leave()
             self.app.warn(str(exc))
 
     def start(self):
+        self.root_changed()
         from PySide6.QtMultimedia import QMediaMetaData
         b=self.app.backend
         md=self.p.metaData()
@@ -177,15 +239,19 @@ class ExperimentPage(QWidget):
                   width_px=size.width(),height_px=size.height(),fps=fps,
                   has_audio=self.p.hasAudio(),sha256=self.digest)
         area=b.info["DisplayAreaMm"]
-        geo=Geometry(self.app.screen_size(),(area["width"],area["height"]),self.canvas.size_px,self.canvas.physical())
         rid=RunID(subject=self.subject.text(),session=self.session.text(),task=self.task.text())
-        self.run=Run(self.root.text(),rid)
+        run=Run(self.root.text(),rid)
         if not self.root.text().strip():
             raise ValueError("请设置数据集路径")
         self.p.pause()
         self.p.setPosition(0)
-        self.rec=Recorder(b,self.run,geo,meta,dict(zip(["Sex","Age","Tired","Vision"],
+        if self.auto_full.isChecked():
+            self.app.presentation.enter(self)
+        self.last_rect=self.canvas.physical()
+        geo=Geometry(self.app.screen_size(),(area["width"],area["height"]),self.canvas.size_px,self.last_rect)
+        self.rec=Recorder(b,run,geo,meta,dict(zip(["Sex","Age","Tired","Vision"],
                           (w.text() for w in self.person))),self.app.calibration)
+        self.run=run
         QSettings().setValue("root",str(self.run.root))
         self.busy(True)
         self.list.clear()
@@ -194,6 +260,7 @@ class ExperimentPage(QWidget):
 
     def busy(self,busy):
         self.form.setEnabled(not busy)
+        self.auto_full.setEnabled(not busy)
         self.app.lock_nav(busy)
         self.open.setEnabled(not busy)
         self.record.setText("停止录制" if busy else "开始录制")
@@ -203,6 +270,7 @@ class ExperimentPage(QWidget):
     def finish(self,t):
         self.p.pause()
         recorder,self.rec=self.rec,None
+        self.app.presentation.leave()
         self.rec_status.setText("正在校验…")
         self.record.setEnabled(False)
         self.mark_button.setEnabled(False)
@@ -221,7 +289,9 @@ class ExperimentPage(QWidget):
         self.busy(False)
         self.record.setEnabled(True)
         self.refresh()
-        self.rec_status.setText("已保存")
+        self.note.clear()
+        self.suggest(completed=True)
+        self.rec_status.setText("已保存 · 下一位 "+self.subject.text() if self.advance.currentIndex()==0 else "已保存")
         self.app.saved(self.run,meta)
 
     def mark(self):
@@ -259,6 +329,7 @@ class ExperimentPage(QWidget):
 
     def tick(self,backend):
         if self.rec:
+            self.sync_rect()
             self.rec_status.setText(f"●  REC   {(now()-self.rec.start)/1e6:.1f} s")
             if self.rec.error or backend.error:
                 self.finish(self.p.position()/1000)

@@ -53,6 +53,15 @@ def table(path, header, row=None, keys=1):
         dump(path.with_suffix(".json"), columns(header))
 
 
+def check_stimulus(root, rid, video):
+    manifest = root/"stimuli/stimuli_manifest.tsv"
+    if manifest.exists():
+        for row in manifest.read_text(encoding="utf-8-sig").splitlines()[1:]:
+            fields = row.split("\t")
+            if fields[0] == rid.task and fields[-1] != field(video.get("sha256")):
+                raise ValueError("任务已绑定其他视频，请使用新任务编号")
+
+
 def initialize(root, rid, video, person):
     root.mkdir(exist_ok=True, parents=True)
     for folder in ("segments", "eyetrack", "visualizations", "aoi"):
@@ -68,11 +77,6 @@ def initialize(root, rid, video, person):
     table(root/"participants.tsv", PARTICIPANTS, [rid.subject,"homo sapiens",
           *(person.get(k) for k in PARTICIPANTS[2:])])
     manifest = root/"stimuli/stimuli_manifest.tsv"
-    if manifest.exists():
-        for row in manifest.read_text(encoding="utf-8").splitlines()[1:]:
-            fields = row.split("\t")
-            if fields[0] == rid.task and fields[-1] != field(video.get("sha256")):
-                raise ValueError("任务已绑定其他视频，请使用新任务编号")
     table(manifest, MANIFEST, [rid.task, *(video.get(k) for k in MANIFEST[1:])])
     for suffix, col in [("", "response"), ("_scores","score")]:
         table(root/f"phenotype/stimuli_questionnaire{suffix}.tsv", ["participant_id","session","task",col])

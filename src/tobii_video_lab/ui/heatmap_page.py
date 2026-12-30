@@ -119,7 +119,7 @@ class HeatmapPage(QWidget):
         layout=QVBoxLayout(self)
         layout.addWidget(box(button("载入数据集",self.choose),(self.runbox,1),self.name))
         layout.addWidget(box((col((self.canvas,1),self.ribbon,self.slider,box(button("播放 / 暂停",self.toggle),
-                       self.time,1,self.show_point,self.trail,self.rolling)),1),side),1)
+                       self.time,1,self.show_point,self.trail,self.rolling,button("全屏 F11",app.toggle_fullscreen))),1),side),1)
         for key,spin in [("I",self.a),("O",self.b)]:
             shortcut=QShortcut(QKeySequence(key),self)
             shortcut.setContext(Qt.WidgetWithChildrenShortcut)

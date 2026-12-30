@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QMainWindow,QStackedWidget,QMessageBox
 from PySide6.QtCore import QTimer
-from PySide6.QtGui import QCursor
+from PySide6.QtGui import QCursor,QShortcut,QKeySequence
+from .widgets.presentation import Presentation
 from .common import box,card,label,button
 from .device_page import DevicePage
 from .heatmap_page import HeatmapPage
@@ -34,10 +35,19 @@ class MainWindow(QMainWindow):
         self.title=label("","title")
         self.state=label("连接中…","muted")
         nav=card(label("TobiiVideoLab","logo"),label("眼动实验工作台"),label(""),*self.buttons,1,
-                 label("VIDEO  /  GAZE     0.1"),width=202)
+                 label("VIDEO  /  GAZE    0.1.1"),width=202)
         nav.setObjectName("nav")
         from .common import col
-        self.setCentralWidget(box(nav,(col(box(self.title,1,self.state,margin=9),(self.stack,1),margin=16),1),gap=0))
+        host=QStackedWidget()
+        self.setCentralWidget(host)
+        host.addWidget(box(nav,(col(box(self.title,1,self.state,margin=9),(self.stack,1),margin=16),1),gap=0))
+        self.presentation=Presentation(self)
+        host.addWidget(self.presentation)
+        self.fullscreen_key=QShortcut(QKeySequence("F11"),self)
+        self.fullscreen_key.setAutoRepeat(False)
+        self.fullscreen_key.activated.connect(self.toggle_fullscreen)
+        for page in (self.experiment,self.replay):
+            page.canvas.fullscreen_requested.connect(self.toggle_fullscreen)
         self.goto(0)
         self.connect_backend()
         self.timer=QTimer(self)
@@ -45,10 +55,19 @@ class MainWindow(QMainWindow):
         self.timer.start(30)
         QTimer.singleShot(100,self.experiment.recover)
 
+    def toggle_fullscreen(self):
+        if self.presentation.page:
+            self.presentation.leave()
+            return
+        page=self.stack.currentWidget()
+        if page in (self.experiment,self.replay):
+            self.presentation.enter(page)
+
     def warn(self,text):
         QMessageBox.warning(self,"TobiiVideoLab",str(text))
 
     def goto(self,i):
+        self.presentation.leave()
         if i!=2:
             self.replay.p.pause()
         if i in (2,3,4) and hasattr(self,"pending_run"):
