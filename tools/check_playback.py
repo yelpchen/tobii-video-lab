@@ -120,6 +120,18 @@ def check():
                 from tobii_video_lab.media.video_probe import probe
                 output=next(run.visual.glob("*.mp4"))
                 print("export",probe(output))
+                if "--analysis" in sys.argv:
+                    w.goto(4)
+                    analysis=w.analysis
+                    analysis.id.setText("test")
+                    analysis.click(0,0)
+                    analysis.click(640,360)
+                    analysis.add()
+                    w.grab().save(str(folder/"analysis.png"))
+                    analysis.start.click()
+                    wait(lambda:not w.locked,120)
+                    assert analysis.report and analysis.report.exists(),analysis.message.text()
+                    print("report",analysis.report)
         print("PASS",folder)
     finally:
         w.backend.stop()

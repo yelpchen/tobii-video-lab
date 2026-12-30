@@ -5,6 +5,7 @@ from .common import box,card,label,button
 from .device_page import DevicePage
 from .heatmap_page import HeatmapPage
 from .export_page import ExportPage
+from .analysis_page import AnalysisPage
 from .experiment_page import ExperimentPage
 from ..backends.mock_backend import MockGazeBackend
 from ..backends.tobii_stream_engine import TobiiStreamEngineBackend
@@ -22,7 +23,8 @@ class MainWindow(QMainWindow):
         self.experiment=ExperimentPage(self)
         self.replay=HeatmapPage(self)
         self.export=ExportPage(self)
-        self.pages=[("设备检查",self.device),("实验采集",self.experiment),("回放与热图",self.replay),("视频合成",self.export)]
+        self.analysis=AnalysisPage(self)
+        self.pages=[("设备检查",self.device),("实验采集",self.experiment),("回放与热图",self.replay),("视频合成",self.export),("科研分析",self.analysis)]
         self.buttons=[]
         for i,(name,page) in enumerate(self.pages):
             self.stack.addWidget(page)
@@ -53,6 +55,8 @@ class MainWindow(QMainWindow):
             run=self.pending_run
             del self.pending_run
             self.replay.dataset(run.root,run.id)
+        if i==4:
+            self.analysis.load()
         if i==3:
             self.export.preview()
         if i!=1:
