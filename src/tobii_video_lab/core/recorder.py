@@ -11,6 +11,8 @@ from ..storage.schemas import GAZE, HEAD, PUPIL, EVENTS
 
 class Recorder:
     def __init__(self, backend, run, geometry, video, person=None, calibration=None):
+        from ..settings import defaults
+        self.flush_us=defaults()["recording"]["flush_interval_s"]*1e6
         self.backend, self.run, self.geometry = backend, run, geometry
         self.video = video
         if not backend.ready.is_set() or backend.error:
@@ -33,8 +35,11 @@ class Recorder:
         for name, fields in (("gaze",GAZE),("events",EVENTS)):
             self.open(name,fields)
         self.error = self.presence = None
+        self.frame_checks = self.frame_mismatch = self.max_delta = 0
         self.start = now()
         self.event("recording_start",0)
+        if calibration:
+            self.event("calibration_check",0,calibration.get("status"))
         self.thread = Thread(target=self._write,daemon=True)
         self.thread.start()
         backend.sink = self.queue.put
@@ -71,6 +76,16 @@ class Recorder:
             distances = [eye[2] for eye in d.eyes if eye and eye[2] > 0]
             mapped = replace(self.geometry,rect=rect).project(d.xy,mean(distances) if distances else None)
             frame = int(s*self.video["fps"]+1e-5) if s is not None else None
+            if frame is not None:
+                pts = self.clock.presented(tick)
+                if pts is not None:
+                    presented = round(pts*self.video["fps"])
+                    difference = abs(frame-presented)
+                    self.frame_checks += 1
+                    self.max_delta = max(self.max_delta, difference)
+                    if difference>1:
+                        self.frame_mismatch += 1
+                        frame = presented
             self.files["gaze"].write([d.device,d.host,d.offset,s,frame,*(d.xy or (None,None)),*mapped,
                 int(d.xy is not None),d.presence,*(d.eyes[0] or [None]*3),*(d.eyes[1] or [None]*3),
                 *(int(bool(eye)) for eye in d.eyes),*rect])
@@ -95,7 +110,7 @@ class Recorder:
                         self._sample(data)
                 if item is None:
                     break
-                if now()-last >= 500000:
+                if now()-last >= self.flush_us:
                     for stream in self.files.values():
                         stream.flush()
                     last = now()
@@ -116,6 +131,12 @@ class Recorder:
             raise self.error
         dump(self.run.path("clock.json"),dict(columns=["host_us","action","video_s","rect_px","playing"],
                                                anchors=self.clock.anchors))
+        import json
+        side = self.run.path("gaze_eyetrack.json")
+        meta = json.loads(side.read_text(encoding="utf-8"))
+        meta["FrameSyncSummary"] = dict(ComparedSamples=self.frame_checks,
+             AdjustedBeyondOneFrame=self.frame_mismatch, MaxDifferenceFrames=self.max_delta)
+        dump(side, meta)
         results = {name:finalize(f.tmp) for name,f in self.files.items()}
         with (self.run.root/"README.md").open("a",encoding="utf-8") as f:
             f.write(f"\n- {self.run.id.prefix} · {self.meta['Backend']} · {results['gaze']['Rows']} samples\n")

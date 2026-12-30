@@ -68,9 +68,11 @@ def compose(track,output,a=0,b=None,options=None,progress=None,cancel=None):
     total=max(1,round((b-a)*fps))
     options=options or Layers()
     cancel=cancel or Event()
+    from ..settings import defaults
+    crf=str(defaults()["export"]["crf"])
     args=[ffmpeg(),"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","bgr24",
           "-s",f"{w}x{h}","-r",str(fps),"-i","pipe:0","-ss",str(a),"-t",str(b-a),"-i",str(track.path),
-          "-map","0:v:0","-map","1:a?","-c:v","libx264","-preset","veryfast","-crf","20",
+          "-map","0:v:0","-map","1:a?","-c:v","libx264","-preset","veryfast","-crf",crf,
           "-vf","pad=ceil(iw/2)*2:ceil(ih/2)*2","-pix_fmt","yuv420p","-c:a","aac",
           "-movflags","+faststart",str(temp)]
     cap=cv2.VideoCapture(str(track.path))

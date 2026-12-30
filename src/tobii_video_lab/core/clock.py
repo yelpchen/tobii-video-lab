@@ -21,6 +21,19 @@ class ClockSync:
             self.anchors.append((tick, kind, seconds, tuple(rect), active))
             return tick
 
+    def presented(self, tick):
+        """Return the most recent sink PTS within the current playback segment."""
+        with self.lock:
+            i = bisect_right(self.anchors, tick, key=lambda a:a[0])-1
+            while i>=0:
+                _, action, seconds, _, active = self.anchors[i]
+                if not active or action in ("video_play","video_resume","video_seek"):
+                    break
+                if action=="frame_changed":
+                    return seconds
+                i-=1
+        return None
+
     def lookup(self, tick):
         with self.lock:
             i = bisect_right(self.anchors, tick, key=lambda a: a[0])-1

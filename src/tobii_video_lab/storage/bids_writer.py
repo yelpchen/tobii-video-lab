@@ -5,7 +5,6 @@ import json
 import math
 import os
 from pathlib import Path
-import shutil
 from statistics import median
 from .schemas import (GAZE, HEAD, PUPIL, EVENTS, PARTICIPANTS, MANIFEST, SEGMENTS, columns)
 
@@ -131,8 +130,17 @@ def finalize(tmp, recovered=False):
             lines += block.count(b"\n")
     if check.digest() != digest.digest() or lines != count+1 or tmp.stat().st_size != length:
         raise IOError("行数、CRC 或 SHA256 不一致")
-    if dest.exists() and not recovered:
-        raise FileExistsError(dest)
+    if dest.exists():
+        if not recovered:
+            raise FileExistsError(dest)
+        # The process may have exited between the data rename and metadata rename.
+        previous = hashlib.sha256()
+        with (gzip.open(dest,"rb") if packed else dest.open("rb")) as existing:
+            for block in iter(lambda:existing.read(1<<20),b""):
+                previous.update(block)
+        if previous.digest() != digest.digest():
+            part.unlink(missing_ok=True)
+            raise FileExistsError(f"恢复目标已有不同内容，保留临时文件 {dest}")
     meta.update(Rows=count, SHA256=sha256(part), Recovered=recovered, Complete=True)
     if packed:
         meta.update(SamplingFrequency=1e6/median(deltas) if deltas else None)

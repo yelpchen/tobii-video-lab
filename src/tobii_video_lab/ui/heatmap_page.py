@@ -91,7 +91,8 @@ class HeatmapPage(QWidget):
         self.segments=combo("整个视频")
         self.segments.activated.connect(self.interval)
         self.weight=combo("采样点密度","注视时长 · I-VT")
-        self.sigma=number(1,1000)
+        from ..settings import defaults
+        self.sigma=number(defaults()["heatmap"]["sigma_deg"],1000)
         self.unit=combo("°","px")
         self.unit.activated.connect(lambda i:self.sigma.setValue(30 if i else 1))
         self.bg=combo("中间帧","起始帧","结束帧","平均帧","关键帧","黑色","透明")

@@ -7,6 +7,7 @@ from .common import box,col,card,button,label,combo,number,scroll,Job
 from .heatmap_page import check,qimage
 from ..storage.bids_loader import find_runs
 from ..analysis import aoi
+from ..settings import defaults
 
 
 class AnalysisPage(QWidget):
@@ -38,13 +39,14 @@ class AnalysisPage(QWidget):
             button("保存新区域",self.add,"primary"),self.area,
             box(button("添加关键帧",self.keyframe),button("移除区域",self.remove)),self.help),1)),"AOI 编辑")
         self.method=combo("I-VT","I-DT")
-        self.threshold=number(30,1000,1)
-        self.duration=number(60,5000,10)
-        self.method.activated.connect(lambda i:self.duration.setValue(100 if i else 60))
-        self.dispersion=number(1,45)
-        self.gap=number(75,1000,5)
-        self.merge=number(75,1000,5)
-        self.angle=number(.5,10)
+        cfg=defaults()["analysis"]
+        self.threshold=number(cfg["ivt"]["velocity_deg_s"],1000,1)
+        self.duration=number(cfg["ivt"]["min_fixation_ms"],5000,10)
+        self.method.activated.connect(lambda i:self.duration.setValue(cfg["idt"]["min_fixation_ms"] if i else cfg["ivt"]["min_fixation_ms"]))
+        self.dispersion=number(cfg["idt"]["dispersion_deg"],45)
+        self.gap=number(cfg["max_interpolation_gap_ms"],1000,5)
+        self.merge=number(cfg["ivt"]["merge_gap_ms"],1000,5)
+        self.angle=number(cfg["ivt"]["merge_distance_deg"],10)
         self.smooth=check("Savitzky–Golay 平滑")
         self.compare=check("批量比较相同任务的两种条件")
         self.group1,self.group2=combo(),combo()
@@ -68,6 +70,9 @@ class AnalysisPage(QWidget):
     def load(self):
         track=self.app.replay.track
         if not track:
+            self.track=None
+            self.open.setEnabled(False)
+            self.name.setText("请先在回放页载入记录")
             return
         if self.track is not track:
             self.track=track

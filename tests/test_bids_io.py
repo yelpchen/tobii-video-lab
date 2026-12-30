@@ -66,3 +66,13 @@ def test_mouse():
 if __name__ == "__main__":
     from pathlib import Path
     capture(Path("data")/f"M1-{time.time_ns()}",10)
+
+def test_recovery_does_not_overwrite_mismatched_data(tmp_path):
+    stream = StreamFile(tmp_path/"x_events",EVENTS,{})
+    stream.write([0,0,"test",None,None,1,None])
+    stream.f.close()
+    existing = tmp_path/"x_events.tsv"
+    existing.write_text("previous data")
+    with pytest.raises(FileExistsError):
+        finalize(stream.tmp,True)
+    assert existing.read_text()=="previous data" and stream.tmp.exists()

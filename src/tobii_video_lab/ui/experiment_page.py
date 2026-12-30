@@ -21,7 +21,7 @@ class ExperimentPage(QWidget):
         self.canvas=VideoCanvas()
         self.p=self.canvas.player
         self.p.mediaStatusChanged.connect(self.status)
-        self.p.errorOccurred.connect(lambda *args:app.warn(self.p.errorString()))
+        self.p.errorOccurred.connect(self.playback_error)
         self.canvas.frame.connect(self.frame)
         self.p.durationChanged.connect(self.duration)
         self.p.metaDataChanged.connect(self.metadata)
@@ -120,6 +120,11 @@ class ExperimentPage(QWidget):
         if not self.slider.isSliderDown():
             self.slider.setValue(ms)
         self.clock.setText(f"{ms/1000:.2f} / {self.p.duration()/1000:.2f} s")
+
+    def playback_error(self,*args):
+        if self.rec:
+            self.finish(self.p.position()/1000)
+        self.app.warn(self.p.errorString())
 
     def status(self,status):
         if status==QMediaPlayer.EndOfMedia and self.rec:

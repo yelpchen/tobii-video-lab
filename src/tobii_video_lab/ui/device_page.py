@@ -106,6 +106,37 @@ class Monitor(QWidget):
                 p.drawEllipse(QPointF(xy[0]*self.width(),xy[1]*self.height()),radius,radius)
 
 
+class History(QWidget):
+    """Five seconds of eye distance and head rotation, sampled at the UI timer."""
+    def __init__(self):
+        super().__init__()
+        self.values=deque(maxlen=167)
+        self.setFixedHeight(74)
+
+    def add(self,z,r):
+        self.values.append((z,*(tuple(math.degrees(a) for a in r) if r else (None,)*3)))
+        self.update()
+
+    def paintEvent(self,e):
+        p=QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QColor("#547087"))
+        p.drawText(0,16,"眼距  mm")
+        p.drawText(0,54,"头姿  °")
+        for i,color in enumerate(("#068475","#b7613d","#2776be","#7747ae")):
+            p.setPen(QPen(QColor(color),1.6))
+            last=None
+            for j,row in enumerate(self.values):
+                if row[i] is None:
+                    last=None
+                    continue
+                y=(row[i]-600)/400 if not i else row[i]/45
+                point=QPointF(80+j*(self.width()-80)/166,(18 if not i else 55)-min(1,max(-1,y))*16)
+                if last is not None:
+                    p.drawLine(last,point)
+                last=point
+
+
 class DevicePage(QWidget):
     def __init__(self,app):
         super().__init__()
@@ -117,12 +148,13 @@ class DevicePage(QWidget):
         self.metrics=[label("—","number") for i in range(3)]
         self.monitor=Monitor()
         self.pose=label("—","muted")
+        self.history=History()
         self.summary=label("依次注视全屏目标，按 Esc 退出。验证不会写入设备。","muted")
         layout=QVBoxLayout(self)
         layout.addWidget(card(box(label("采集后端","section"),(self.mode,1),self.connect),self.details))
         layout.addWidget(box(*(card(label(title,"muted"),value) for title,value in
                                zip(["采样率","有效率","双眼平均 Z 距离"],self.metrics))))
-        layout.addWidget(card(box(label("实时注视轨迹","section"),1,self.pose),self.monitor),1)
+        layout.addWidget(card(box(label("实时注视轨迹","section"),1,self.pose),self.monitor,self.history),1)
         layout.addWidget(card(box(label("准确度与精密度验证","section"),1,
                              button("5 点验证",lambda:self.check(5)),button("9 点验证",lambda:self.check(9))),self.summary))
 
@@ -136,6 +168,7 @@ class DevicePage(QWidget):
         d=distance(s)
         self.monitor.points.append(s.xy if s else None)
         self.monitor.update()
+        self.history.add(d,head.rotation if head else None)
         self.metrics[0].setText(f"{getattr(b,'hz',0):.1f} Hz")
         self.metrics[1].setText(f"{b.valid/max(1,b.count):.1%}")
         self.metrics[2].setText(f"{d:.0f} mm" if d else "n/a")

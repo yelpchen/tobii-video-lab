@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 
 def test_export(tmp_path):
-    video=stimulus(tmp_path,2)
+    video=stimulus(tmp_path,2,"anoisesrc=color=pink:amplitude=0.1:sample_rate=44100")
     track=Track.__new__(Track)
     track.path=video
     track.video=probe(video)
@@ -29,6 +29,12 @@ def test_export(tmp_path):
         assert result["h264"] and result["has_audio"] and result["yuv420p"]
         assert (result["width_px"],result["height_px"],result["fps"])==(640,360,30)
         assert abs(result["duration_s"]-(b-a))<.2
+    import subprocess
+    from tobii_video_lab.media.video_probe import ffmpeg
+    audio=subprocess.check_output([ffmpeg(),"-loglevel","error","-i",str(tmp_path/"out.mp4"),
+                                   "-vn","-ac","1","-ar","44100","-f","f32le","pipe:1"])
+    pcm=np.frombuffer(audio,np.float32)
+    assert abs(len(pcm)/44100-1.1)<.1 and np.std(pcm)>.001
     cancel=Event()
     cancel.set()
     with pytest.raises(InterruptedError):

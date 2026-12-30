@@ -51,7 +51,7 @@ class MainWindow(QMainWindow):
     def goto(self,i):
         if i!=2:
             self.replay.p.pause()
-        if i==2 and hasattr(self,"pending_run"):
+        if i in (2,3,4) and hasattr(self,"pending_run"):
             run=self.pending_run
             del self.pending_run
             self.replay.dataset(run.root,run.id)
@@ -75,6 +75,8 @@ class MainWindow(QMainWindow):
         if self.backend:
             self.backend.stop()
         self.calibration=None
+        self.device.monitor.points.clear()
+        self.device.history.values.clear()
         self.device.summary.setText("依次注视全屏目标，按 Esc 退出。验证不会写入设备。")
         mode=self.device.mode.currentIndex()
         self.backend=(TobiiStreamEngineBackend() if mode==2 else
@@ -98,7 +100,9 @@ class MainWindow(QMainWindow):
             info=b.info
             name=info.get("Mode",info["ManufacturersModelName"])
             self.state.setText(f"●   {name}     {getattr(b,'hz',0):.1f} Hz     有效 {b.valid/max(1,b.count):.1%}")
-            self.device.details.setText(f"{info['ManufacturersModelName']}   /   {info['DeviceSerialNumber']}    "
+            last=b.last.get("gaze")
+            presence={0:"未知",1:"离开",2:"在场"}.get(last.presence if last else 0,"未知")
+            self.device.details.setText(f"{presence}    {info['ManufacturersModelName']}   /   {info['DeviceSerialNumber']}    "
                 f"屏幕 {self.screen_size()[0]} × {self.screen_size()[1]} px    瞳孔直径 {info['PupilDiameter']}")
             if self.stack.currentIndex()==0:
                 self.device.update_data(b)

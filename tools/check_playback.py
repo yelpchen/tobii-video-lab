@@ -11,11 +11,11 @@ from tobii_video_lab.ui.main_window import MainWindow
 from tobii_video_lab.ui.common import STYLE
 
 
-def stimulus(folder,duration=7):
+def stimulus(folder,duration=7,audio="anullsrc=r=44100:cl=stereo"):
     folder.mkdir(exist_ok=True,parents=True)
     path=folder/"动态测试.mp4"
     subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-loglevel","error","-y","-f","lavfi","-i",
-        "testsrc2=size=640x360:rate=30","-f","lavfi","-i","anullsrc=r=44100:cl=stereo",
+        "testsrc2=size=640x360:rate=30","-f","lavfi","-i",audio,
         "-t",str(duration),"-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac",str(path)],check=True)
     return path
 
@@ -72,6 +72,28 @@ def check():
             exp.load(video)
             wait(lambda:exp.digest and exp.p.hasVideo() and exp.p.hasAudio())
             delay(.3)
+            if mode==0:
+                from PySide6.QtGui import QImage
+                from PySide6.QtCore import Qt
+                import numpy as np
+                canvas=exp.canvas
+                original=canvas.image
+                for size in [(640,360),(1440,1080),(720,1280)]:
+                    canvas.size_px=size
+                    canvas.image=QImage(*size,QImage.Format_RGB32)
+                    canvas.image.fill(Qt.white)
+                    raster=canvas.grab().toImage().convertToFormat(QImage.Format_RGBA8888)
+                    pixels=np.frombuffer(raster.bits(),dtype=np.uint8).reshape(raster.height(),raster.width(),4)
+                    yy,xx=np.nonzero(pixels[:,:,0]>250)
+                    rect=canvas.physical()
+                    origin=canvas.mapToGlobal(canvas.rect().topLeft())-canvas.screen().geometry().topLeft()
+                    dpr=canvas.devicePixelRatioF()
+                    error=max(abs(xx.min()+origin.x()*dpr-rect[0]),abs(yy.min()+origin.y()*dpr-rect[1]),
+                          abs(xx.max()-xx.min()+1-rect[2]),abs(yy.max()-yy.min()+1-rect[3]))
+                    print("raster",size,"error px",error)
+                    assert error<2
+                canvas.image=original
+                canvas.size_px=(640,360)
             exp.point.setChecked(True)
             exp.record.click()
             wait(lambda:exp.p.position()>400)
@@ -98,6 +120,16 @@ def check():
             assert any(r["video_time_s"]!="n/a" and float(r["video_time_s"])>3 for r in rows)
             assert run.meta()["VideoMetadata"]["has_audio"]
             assert all(float(r["video_rect_w_px"])>0 for r in rows)
+            import math
+            errors_px=[]
+            for r in rows:
+                if r["validity"]=="1":
+                    for axis,dim,res in (("x","w",640),("y","h",360)):
+                        projected=float(r[f"video_rect_{axis}_px"])+float(r[f"gaze_video_{axis}_px"])*float(r[f"video_rect_{dim}_px"])/res
+                        errors_px.append(abs(projected-float(r[f"gaze_screen_{axis}_px"])))
+            if mode==0:
+                assert max(errors_px)<2
+                print("DPR",w.screen().devicePixelRatio(),"roundtrip error px",max(errors_px))
             print(mode,len(rows),exp.canvas.frames,events,run.meta()["ClockSyncSummary"])
             if mode==0 and "--post" in sys.argv:
                 w.goto(2)
