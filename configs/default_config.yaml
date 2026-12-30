@@ -1,0 +1,20 @@
+analysis:
+  ivt:
+    velocity_deg_s: 30
+    min_fixation_ms: 60
+    merge_gap_ms: 75
+    merge_distance_deg: 0.5
+  idt:
+    dispersion_deg: 1.0
+    min_fixation_ms: 100
+  max_interpolation_gap_ms: 75
+  inferred_missing_gap_ms: [75, 500]
+heatmap:
+  sigma_deg: 1.0
+recording:
+  flush_interval_s: 0.5
+export:
+  video_codec: libx264
+  pixel_format: yuv420p
+  crf: 20
+  audio_codec: aac
