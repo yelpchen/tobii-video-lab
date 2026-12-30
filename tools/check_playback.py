@@ -99,6 +99,27 @@ def check():
             assert run.meta()["VideoMetadata"]["has_audio"]
             assert all(float(r["video_rect_w_px"])>0 for r in rows)
             print(mode,len(rows),exp.canvas.frames,events,run.meta()["ClockSyncSummary"])
+            if mode==0 and "--post" in sys.argv:
+                w.goto(2)
+                replay=w.replay
+                delay(.4)
+                replay.interval(1)
+                replay.segments.setCurrentIndex(1)
+                replay.toggle()
+                delay(.4)
+                replay.toggle()
+                replay.save.click()
+                wait(lambda:not w.locked,40)
+                assert replay.result is not None,replay.message.text()
+                w.grab().save(str(folder/"heat.png"))
+                w.goto(3)
+                w.export.selection.setChecked(True)
+                w.export.start.click()
+                wait(lambda:not w.locked,60)
+                assert w.export.progress.value()==100,w.export.status.text()
+                from tobii_video_lab.media.video_probe import probe
+                output=next(run.visual.glob("*.mp4"))
+                print("export",probe(output))
         print("PASS",folder)
     finally:
         w.backend.stop()

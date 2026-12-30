@@ -3,6 +3,8 @@ from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCursor
 from .common import box,card,label,button
 from .device_page import DevicePage
+from .heatmap_page import HeatmapPage
+from .export_page import ExportPage
 from .experiment_page import ExperimentPage
 from ..backends.mock_backend import MockGazeBackend
 from ..backends.tobii_stream_engine import TobiiStreamEngineBackend
@@ -18,7 +20,9 @@ class MainWindow(QMainWindow):
         self.stack=QStackedWidget()
         self.device=DevicePage(self)
         self.experiment=ExperimentPage(self)
-        self.pages=[("设备检查",self.device),("实验采集",self.experiment)]
+        self.replay=HeatmapPage(self)
+        self.export=ExportPage(self)
+        self.pages=[("设备检查",self.device),("实验采集",self.experiment),("回放与热图",self.replay),("视频合成",self.export)]
         self.buttons=[]
         for i,(name,page) in enumerate(self.pages):
             self.stack.addWidget(page)
@@ -43,6 +47,14 @@ class MainWindow(QMainWindow):
         QMessageBox.warning(self,"TobiiVideoLab",str(text))
 
     def goto(self,i):
+        if i!=2:
+            self.replay.p.pause()
+        if i==2 and hasattr(self,"pending_run"):
+            run=self.pending_run
+            del self.pending_run
+            self.replay.dataset(run.root,run.id)
+        if i==3:
+            self.export.preview()
         if i!=1:
             self.experiment.p.pause()
         for j,b in enumerate(self.buttons):
@@ -96,6 +108,7 @@ class MainWindow(QMainWindow):
             self.warn(b.error+"\n请检查 Tobii Experience，或切换到 Mock。")
 
     def saved(self,run,meta):
+        self.pending_run=run
         QMessageBox.information(self,"录制完成 · 数据校验通过",
             f"{run.id.prefix}\n{meta['Rows']} 个样本    {meta.get('SamplingFrequency') or 0:.2f} Hz"
             f"    有效率 {meta.get('ValidRatio',0):.1%}\n{run.folder}")
