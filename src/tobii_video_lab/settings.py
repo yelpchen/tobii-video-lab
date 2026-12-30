@@ -4,7 +4,10 @@ import sys
 import yaml
 
 
+ROOT = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[2]
+ICON = ROOT / "assets" / "TobiiVideoLab.ico"
+
+
 @lru_cache
 def defaults():
-    root=Path(sys._MEIPASS) if getattr(sys,"frozen",False) else Path(__file__).resolve().parents[2]
-    return yaml.safe_load((root/"configs/default_config.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((ROOT/"configs/default_config.yaml").read_text(encoding="utf-8"))

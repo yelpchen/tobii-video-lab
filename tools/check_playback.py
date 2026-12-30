@@ -34,6 +34,8 @@ def check():
     settings.setValue("auto_full",False)
     settings.setValue("root",str(folder/"数据集"))
     w=MainWindow()
+    assert not app.windowIcon().isNull()
+    assert {16,32,48,256} <= {s.width() for s in w.windowIcon().availableSizes()}
     errors=[]
     saved=[]
     def handle(exc,value,tb):

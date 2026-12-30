@@ -1,6 +1,6 @@
 [project]
 name = "tobii-video-lab"
-version = "0.1.1"
+version = "0.1.2"
 description = "Windows desktop video eye-tracking experiments and analysis"
 requires-python = ">=3.11,<3.12"
 dependencies = [

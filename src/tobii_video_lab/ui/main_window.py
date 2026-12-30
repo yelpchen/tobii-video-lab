@@ -1,8 +1,9 @@
-from PySide6.QtWidgets import QMainWindow,QStackedWidget,QMessageBox
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QCursor,QShortcut,QKeySequence
+from PySide6.QtWidgets import QApplication,QMainWindow,QStackedWidget,QMessageBox
+from PySide6.QtCore import QTimer,QSize
+from PySide6.QtGui import QCursor,QShortcut,QKeySequence,QIcon
+from ..settings import ICON
 from .widgets.presentation import Presentation
-from .common import box,card,label,button
+from .common import box,card,col,label,button
 from .device_page import DevicePage
 from .heatmap_page import HeatmapPage
 from .export_page import ExportPage
@@ -15,6 +16,9 @@ from ..backends.tobii_stream_engine import TobiiStreamEngineBackend
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        icon = QIcon(str(ICON))
+        QApplication.setWindowIcon(icon)
+        self.setWindowIcon(icon)
         self.setWindowTitle("TobiiVideoLab")
         self.resize(1280,820)
         self.backend=self.calibration=None
@@ -34,10 +38,12 @@ class MainWindow(QMainWindow):
             self.buttons.append(b)
         self.title=label("","title")
         self.state=label("连接中…","muted")
-        nav=card(label("TobiiVideoLab","logo"),label("眼动实验工作台"),label(""),*self.buttons,1,
-                 label("VIDEO  /  GAZE    0.1.1"),width=202)
+        mark = label("")
+        mark.setPixmap(icon.pixmap(QSize(40, 40), self.devicePixelRatioF()))
+        brand = box(mark, col(label("TobiiVideoLab","logo"),label("眼动实验工作台","muted"),gap=2),gap=8)
+        nav=card(brand,label(""),*self.buttons,1,
+                 label("VIDEO  /  GAZE    0.1.2"),width=202)
         nav.setObjectName("nav")
-        from .common import col
         host=QStackedWidget()
         self.setCentralWidget(host)
         host.addWidget(box(nav,(col(box(self.title,1,self.state,margin=9),(self.stack,1),margin=16),1),gap=0))

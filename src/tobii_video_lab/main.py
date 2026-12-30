@@ -5,6 +5,9 @@ from .ui.main_window import MainWindow
 
 
 def main():
+    if sys.platform == "win32":
+        from ctypes import windll
+        windll.shell32.SetCurrentProcessExplicitAppUserModelID("TobiiVideoLab.Desktop")
     app=QApplication(sys.argv)
     app.setOrganizationName("TobiiVideoLab")
     app.setApplicationName("TobiiVideoLab")

@@ -1,5 +1,7 @@
 # TobiiVideoLab
 
+<img src="assets/TobiiVideoLab.png" width="80" height="80" alt="TobiiVideoLab 眼睛与播放键图标">
+
 Windows x64 视频眼动采集与分析工具。提供实机、Mock 合成和鼠标三种输入。设备与录制数据均保存在本机。
 
 ## 启动
@@ -59,5 +61,7 @@ uv pip check --python .\tobii_lab\Scripts\python.exe
 .\build_exe.ps1
 .\tools\check_package.ps1
 ~~~
+
+图标源文件为 `assets/TobiiVideoLab.svg`，构建脚本使用 `tools/build_icon.py` 生成 PNG 预览和十种尺寸的 Windows ICO，并将 ICO 嵌入程序。
 
 PyInstaller 使用 onedir，重建时替换同名输出目录。请勿将数据保存到 dist 或 build。测试脚本在独立工作目录中清除 Python、Conda 与开发工具环境变量并启动成品，使用 Mock 操作真实 Qt 窗口。详见 [验收记录](VALIDATION.md)。

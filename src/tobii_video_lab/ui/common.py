@@ -99,7 +99,7 @@ QMainWindow, QScrollArea, QStackedWidget { background:#eff3f7; }
 QFrame#card { background:white; border:1px solid #dae3ea; border-radius:12px; }
 QFrame#nav { background:#12243a; }
 QFrame#nav QLabel { color:#a5bcd0; }
-QFrame#nav QLabel#logo { color:white; font: bold 19px 'Segoe UI'; }
+QFrame#nav QLabel#logo { color:white; font: bold 17px 'Segoe UI'; }
 QFrame#nav QPushButton { text-align:left; background:transparent; color:#d1dfed; padding:13px; border:none; }
 QFrame#nav QPushButton:checked { color:white; background:#087f78; }
 QFrame#nav QPushButton:hover { background:#25516a; }

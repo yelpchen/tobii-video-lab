@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>TobiiVideoLab</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2=".65" y2="1">
+      <stop stop-color="#18445c"/>
+      <stop offset=".48" stop-color="#102641"/>
+      <stop offset="1" stop-color="#08172f"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2=".32" y2="1">
+      <stop stop-color="#6b9eb1"/>
+      <stop offset="1" stop-color="#193350"/>
+    </linearGradient>
+    <linearGradient id="upper" x1="0" y1="1" x2=".68" y2="0">
+      <stop stop-color="#0ca7b7"/>
+      <stop offset=".49" stop-color="#2df1d0"/>
+      <stop offset="1" stop-color="#abffec"/>
+    </linearGradient>
+    <linearGradient id="lower" x1=".08" y1=".75" x2="1" y2=".1">
+      <stop stop-color="#1686ee"/>
+      <stop offset=".6" stop-color="#15cadd"/>
+      <stop offset="1" stop-color="#47f3d1"/>
+    </linearGradient>
+    <linearGradient id="iris" x1=".2" y1="0" x2=".6" y2="1">
+      <stop stop-color="#88ffe1"/>
+      <stop offset=".43" stop-color="#2befcd"/>
+      <stop offset="1" stop-color="#08afcc"/>
+    </linearGradient>
+    <linearGradient id="light" x1=".25" y1="0" x2=".7" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c4faff"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="57" fill="url(#base)" stroke="url(#rim)" stroke-width="2"/>
+  <path fill="url(#upper)" d="M26 120C49 88 86 56 128 56C151 56 172 64 190 78L176 94C162 84 145 78 128 78C97 78 70 99 47 128C54 137 63 146 73 153L59 170C45 158 34 146 26 136Q20 128 26 120Z"/>
+  <path fill="url(#lower)" d="M230 136C207 168 170 200 128 200C105 200 84 192 66 178L80 162C94 172 111 178 128 178C159 178 186 157 209 128C202 119 193 110 183 103L197 86C211 98 222 110 230 120Q236 128 230 136Z"/>
+  <circle cx="128" cy="128" r="53" fill="url(#iris)"/>
+  <circle cx="128" cy="128" r="36" fill="#0b2640"/>
+  <path fill="url(#light)" d="M115 109Q115 103 121 106L153 124Q160 128 153 132L121 150Q115 153 115 147Z"/>
+</svg>
